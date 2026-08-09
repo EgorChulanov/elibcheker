@@ -1,0 +1,106 @@
+<!doctype html>
+<!-- Дев-превью интерфейса на странице ссылок. Имя файла содержит author_refs.asp,
+     чтобы boot.js распознал тип страницы. В сборку не попадает (см. tools/build.sh). -->
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <title>Список ссылок на публикации автора — превью</title>
+    <link rel="stylesheet" href="common.css" />
+    <style>
+      /* Грубая имитация вёрстки eLibrary: таблицы, мелкий шрифт, серый фон. */
+      body { font-family: Verdana, Arial, sans-serif; font-size: 11px; background: #fff; margin: 0; padding: 18px 22px; color: #000; }
+      h2 { font-size: 15px; font-weight: bold; margin: 0 0 4px; }
+      .sub { color: #555; margin-bottom: 14px; }
+      table#restab { border-collapse: collapse; width: 100%; max-width: 1080px; }
+      #restab td { border-bottom: 1px solid #dcdcdc; padding: 9px 8px; vertical-align: top; }
+      .num { width: 26px; color: #666; }
+      .cb { width: 22px; }
+      .lbl { color: #777; }
+      a { color: #0b58a8; }
+    </style>
+  </head>
+  <body>
+    <h2>Список ссылок на публикации автора</h2>
+    <div class="sub">Показаны непривязанные ссылки, которые могут принадлежать данному автору</div>
+
+    <table id="restab">
+      <tr>
+        <td class="num">1.</td>
+        <td class="cb"><input type="checkbox" /></td>
+        <td>
+          Чуланова О.Л. Компетентностный подход в управлении персоналом организации // Вестник Евразийской науки. 2016. Т. 8. № 3. С. 45-52.
+          <div><span class="lbl">Источник:</span> <a href="item.asp?id=4410021">Проблемы кадрового менеджмента в цифровой экономике: сборник статей студенческой конференции</a>, 2024</div>
+          <div><span class="lbl">Контекст:</span> Как отмечает Чуланова О.Л., модель компетенций является основным инструментом отбора и оценки персонала в современной организации, поскольку позволяет формализовать требования к должности.</div>
+        </td>
+      </tr>
+      <tr>
+        <td class="num">2.</td>
+        <td class="cb"><input type="checkbox" /></td>
+        <td>
+          Чуланова О.Л. Управление персоналом : учебник для вузов / О.Л. Чуланова. — М. : Юрайт, 2023. — 320 с.
+          <div><span class="lbl">Источник:</span> <a href="item.asp?id=4410022">Современные технологии работы с персоналом: выпускная квалификационная работа</a>, 2024</div>
+          <div><span class="lbl">Контекст:</span> В учебнике подробно рассмотрены современные технологии управления персоналом, включая грейдирование и оценку по KPI.</div>
+        </td>
+      </tr>
+      <tr>
+        <td class="num">3.</td>
+        <td class="cb"><input type="checkbox" /></td>
+        <td>
+          Чуланова О.Л. Цифровые компетенции персонала в условиях цифровой экономики // Науковедение. 2015. № 4. С. 7-14.
+          <div><span class="lbl">Источник:</span> <a href="item.asp?id=4410023">Цифровая трансформация кадровых процессов</a>, 2023</div>
+          <div><span class="lbl">Контекст:</span> Цифровые компетенции становятся ключевым требованием к сотрудникам предприятий в условиях перехода к цифровой экономике.</div>
+        </td>
+      </tr>
+      <tr>
+        <td class="num">4.</td>
+        <td class="cb"><input type="checkbox" /></td>
+        <td>
+          Чуланова О.Л. Нейросетевые технологии в системе мотивации персонала промышленных предприятий // Вопросы экономики. 2024. № 7. С. 88-97.
+          <div><span class="lbl">Источник:</span> <a href="item.asp?id=4410024">Искусственный интеллект в управлении организацией: курсовая работа</a>, 2025</div>
+          <div><span class="lbl">Контекст:</span> Нейросети всё чаще применяются для построения адаптивных систем мотивации персонала на промышленных предприятиях.</div>
+        </td>
+      </tr>
+      <tr>
+        <td class="num">5.</td>
+        <td class="cb"><input type="checkbox" /></td>
+        <td>
+          Чуланова О.Л. HR-аналитика: возможности и ограничения // Вестник Евразийской науки. 2019. № 2. С. 11-19.
+          <div><span class="lbl">Источник:</span> <a href="item.asp?id=4410025">Метрики эффективности службы персонала</a>, 2023</div>
+          <div><span class="lbl">Контекст:</span> Применение HR-аналитики позволяет измерять кадровые метрики и обосновывать управленческие решения.</div>
+        </td>
+      </tr>
+    </table>
+
+    <script>
+      /* Заглушки chrome.* и корпус «реальных» работ автора. */
+      const PUBS = [
+        { title: 'Компетентностный подход в управлении персоналом организации', year: 2016, source: 'Вестник Евразийской науки', keywords: 'компетенции, модель компетенций', abstract: 'Применение модели компетенций при отборе и оценке персонала.' },
+        { title: 'HR-аналитика: возможности и ограничения применения в российских компаниях', year: 2019, source: 'Вестник Евразийской науки', keywords: 'hr-аналитика, метрики', abstract: 'Метрики и практики HR-аналитики в российских компаниях.' },
+        { title: 'Цифровые компетенции персонала в условиях цифровой экономики', year: 2018, source: 'Науковедение', keywords: 'цифровые компетенции', abstract: 'Требования к цифровым компетенциям сотрудников.' },
+        { title: 'Управление talent-менеджментом в компаниях нефтегазового комплекса', year: 2021, source: 'Вестник университета', keywords: 'talent-менеджмент', abstract: 'Работа с кадровым резервом в нефтегазовых компаниях.' },
+      ];
+      const publications = {};
+      PUBS.forEach((p, i) => (publications['id:' + i] = Object.assign({ key: 'id:' + i, elibId: String(i), url: '#', authors: 'Чуланова О.Л.', doi: '' }, p)));
+
+      const STORE = { publications, settings: { strictness: 'normal', checkContext: true }, decisions: {}, meta: {}, crawl: null };
+      window.chrome = {
+        storage: { local: {
+          get(defaults, cb) { const o = {}; for (const k of Object.keys(defaults)) o[k] = k in STORE ? STORE[k] : defaults[k]; cb(o); },
+          set(obj, cb) { Object.assign(STORE, obj); cb && cb(); },
+        } },
+        runtime: { lastError: null, onMessage: { addListener() {} } },
+      };
+    </script>
+    <script src="../lib/text.js"></script>
+    <script src="../lib/similarity.js"></script>
+    <script src="../lib/bm25.js"></script>
+    <script src="../lib/refparse.js"></script>
+    <script src="../lib/corpus.js"></script>
+    <script src="../lib/verdict.js"></script>
+    <script src="../lib/table.js"></script>
+    <script src="ui.js"></script>
+    <script src="refs.js"></script>
+    <script src="items.js"></script>
+    <script src="boot.js"></script>
+  </body>
+</html>

@@ -1,0 +1,78 @@
+<!doctype html>
+<!-- Дев-превью попапа вне Chrome: подставляет заглушки chrome.* и рисует реальный попап.
+     В сборку расширения не попадает (см. tools/build.sh). Открывать через локальный сервер. -->
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <title>Превью попапа</title>
+    <style>
+      body { margin: 0; padding: 28px; background: #e9edf3; font-family: -apple-system, sans-serif; display: flex; gap: 28px; flex-wrap: wrap; }
+      .frame { background: #fff; border-radius: 14px; box-shadow: 0 12px 40px rgba(15,23,42,.18); overflow: hidden; }
+      .cap { font: 12px -apple-system, sans-serif; color: #64748b; margin-bottom: 8px; }
+      @media (prefers-color-scheme: dark) { body { background: #0b0e13; } .frame { background: #161a20; } }
+    </style>
+  </head>
+  <body>
+    <div>
+      <div class="cap">Попап расширения</div>
+      <div class="frame"><iframe id="f" style="border:0;width:364px;height:640px" title="popup"></iframe></div>
+    </div>
+
+    <script>
+      // Состояние-заглушка: 47 работ собрано, активная вкладка — страница цитирований.
+      const FAKE_PUBS = {};
+      for (let i = 0; i < 47; i++) {
+        FAKE_PUBS['id:' + i] = {
+          key: 'id:' + i,
+          title: 'Работа номер ' + i,
+          year: 2015 + (i % 9),
+          abstract: i % 3 ? 'Довольно длинная аннотация работы, чтобы попасть в счётчик аннотаций.' : '',
+        };
+      }
+      const STORE = { publications: FAKE_PUBS, settings: { strictness: 'normal', checkContext: true }, meta: { authorId: '123456' } };
+
+      const chromeStub = {
+        storage: {
+          local: {
+            get(defaults, cb) {
+              const out = {};
+              for (const k of Object.keys(defaults)) out[k] = k in STORE ? STORE[k] : defaults[k];
+              cb(out);
+            },
+            set(obj, cb) { Object.assign(STORE, obj); cb && cb(); },
+          },
+        },
+        runtime: { lastError: null },
+        tabs: {
+          query: (_q, cb) => cb([{ id: 1, url: 'https://elibrary.ru/author_refs.asp?authorid=123456' }]),
+          sendMessage: (_id, _m, cb) => cb && cb({ ok: true }),
+          create: (o) => alert('Открыть: ' + o.url),
+        },
+      };
+
+      (async () => {
+        const html = await (await fetch('popup.html')).text();
+        const doc = new DOMParser().parseFromString(html, 'text/html');
+        const frame = document.getElementById('f');
+        const d = frame.contentDocument;
+
+        d.open();
+        d.write('<!doctype html><html lang="ru"><head><meta charset="utf-8"><link rel="stylesheet" href="popup.css"></head><body></body></html>');
+        d.close();
+
+        frame.contentWindow.chrome = chromeStub;
+        d.body.innerHTML = doc.body.innerHTML.replace(/<script[\s\S]*?<\/script>/g, '');
+
+        for (const src of ['../lib/text.js', '../lib/corpus.js', 'popup.js']) {
+          await new Promise((res) => {
+            const s = d.createElement('script');
+            s.src = src;
+            s.onload = res;
+            s.onerror = res;
+            d.body.appendChild(s);
+          });
+        }
+      })();
+    </script>
+  </body>
+</html>

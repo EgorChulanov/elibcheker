@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <link rel="stylesheet" href="popup.css" />
+    <title>Проверка цитирований</title>
+  </head>
+  <body>
+    <header class="hdr">
+      <span class="logo">✓</span>
+      <div>
+        <div class="hdr-t">Проверка цитирований</div>
+        <div class="hdr-s">Кто ссылается на вас по-настоящему</div>
+      </div>
+    </header>
+
+    <section class="hero" id="hero">
+      <div class="hero-n" id="count">—</div>
+      <div class="hero-t">ваших работ в базе проверки</div>
+      <div class="hero-sub" id="heroSub"></div>
+    </section>
+
+    <button class="cta" id="cta" hidden></button>
+    <p class="msg" id="msg"></p>
+
+    <section class="steps" id="steps"></section>
+
+    <section class="block">
+      <div class="block-t">Строгость проверки</div>
+      <div class="seg" id="seg">
+        <button data-v="soft">Мягкая</button>
+        <button data-v="normal">Обычная</button>
+        <button data-v="strict">Строгая</button>
+      </div>
+      <div class="seg-h" id="segHint"></div>
+    </section>
+
+    <details class="more">
+      <summary>Дополнительно</summary>
+      <div class="more-in">
+        <label class="chk"><input type="checkbox" id="checkContext" /><span>Сверять контекст цитирования с темами ваших работ</span></label>
+        <label class="chk"><input type="checkbox" id="autoTick" /><span>Сразу ставить галочки на выдуманных ссылках</span></label>
+        <label class="chk"><input type="checkbox" id="debug" /><span>Показывать отладку разбора страницы</span></label>
+
+        <div class="block-t mt">База ваших работ</div>
+        <div class="btns">
+          <button id="export">Сохранить копию</button>
+          <button id="importBtn">Загрузить копию</button>
+          <button id="clear" class="danger">Очистить</button>
+        </div>
+        <input type="file" id="importFile" accept="application/json" hidden />
+      </div>
+    </details>
+
+    <script src="../lib/text.js"></script>
+    <script src="../lib/corpus.js"></script>
+    <script src="popup.js"></script>
+  </body>
+</html>

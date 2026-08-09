@@ -1,0 +1,8 @@
+# Сборка для магазина
+dist/
+
+# Локальные настройки инструментов
+.claude/settings.local.json
+
+# macOS
+.DS_Store

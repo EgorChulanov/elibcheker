@@ -1,0 +1,346 @@
+/* Оверлей поверх вёрстки eLibrary.
+   Сайт использует глобальные стили и теги <font>, поэтому всё изолируем:
+   свой шрифт, свои цвета, высокая специфичность. */
+
+.ec-dock,
+.ec-mark,
+.ec-debug {
+  --ec-bg: #ffffff;
+  --ec-fg: #101418;
+  --ec-muted: #64748b;
+  --ec-line: #e2e8f0;
+  --ec-soft: #f8fafc;
+  --ec-accent: #4f46e5;
+  --ec-fake: #dc2626;
+  --ec-warn: #d97706;
+  --ec-ok: #059669;
+  --ec-shadow: 0 10px 34px rgba(15, 23, 42, 0.16), 0 2px 6px rgba(15, 23, 42, 0.08);
+
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Inter", Roboto, Arial, sans-serif;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--ec-fg);
+  -webkit-font-smoothing: antialiased;
+}
+.ec-dock *,
+.ec-mark *,
+.ec-debug * {
+  box-sizing: border-box;
+  font-family: inherit;
+  margin: 0;
+  padding: 0;
+}
+
+/* ============ Кнопки ============ */
+.ec-b {
+  border: 1px solid var(--ec-line);
+  background: var(--ec-bg);
+  color: var(--ec-fg);
+  border-radius: 9px;
+  padding: 7px 13px;
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background .14s, border-color .14s, color .14s, transform .08s;
+  white-space: nowrap;
+}
+.ec-b:hover { background: var(--ec-soft); border-color: #cbd5e1; }
+.ec-b:active { transform: translateY(1px); }
+.ec-b-primary {
+  background: var(--ec-accent);
+  border-color: var(--ec-accent);
+  color: #fff;
+}
+.ec-b-primary:hover { background: #4338ca; border-color: #4338ca; }
+.ec-b-ghost { border-color: transparent; color: var(--ec-muted); }
+.ec-b-ghost:hover { background: var(--ec-soft); color: var(--ec-fg); }
+.ec-b-ok:hover { border-color: var(--ec-ok); color: var(--ec-ok); background: #ecfdf5; }
+.ec-b-bad:hover { border-color: var(--ec-fake); color: var(--ec-fake); background: #fef2f2; }
+
+/* ============ Метка вердикта в строке ============ */
+.ec-mark {
+  display: block;
+  margin: 7px 0 3px;
+  max-width: 880px;
+}
+.ec-chip-v {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  border: 1px solid var(--ec-line);
+  background: var(--ec-bg);
+  border-radius: 999px;
+  padding: 4px 12px 4px 10px;
+  cursor: pointer;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ec-fg);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, .06);
+  transition: box-shadow .14s, border-color .14s;
+}
+.ec-chip-v:hover { box-shadow: 0 3px 10px rgba(15, 23, 42, .1); }
+.ec-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--ec-muted); }
+.ec-chip-hand {
+  font-weight: 500;
+  font-size: 11px;
+  color: var(--ec-muted);
+  border-left: 1px solid var(--ec-line);
+  padding-left: 7px;
+}
+.ec-chip-caret { color: var(--ec-muted); font-size: 10px; transition: transform .16s; }
+.ec-chip-v.ec-open .ec-chip-caret { transform: rotate(180deg); }
+
+.ec-mark[data-level="fake"] .ec-chip-v { border-color: #fecaca; background: #fef2f2; color: #991b1b; }
+.ec-mark[data-level="fake"] .ec-dot { background: var(--ec-fake); }
+.ec-mark[data-level="warn"] .ec-chip-v { border-color: #fde68a; background: #fffbeb; color: #92400e; }
+.ec-mark[data-level="warn"] .ec-dot { background: var(--ec-warn); }
+.ec-mark[data-level="ok"] .ec-chip-v { border-color: #bbf7d0; background: #f0fdf4; color: #065f46; }
+.ec-mark[data-level="ok"] .ec-dot { background: var(--ec-ok); }
+
+/* ---- Раскрывающиеся подробности ---- */
+.ec-details {
+  margin-top: 8px;
+  padding: 13px 15px;
+  background: var(--ec-bg);
+  border: 1px solid var(--ec-line);
+  border-radius: 12px;
+  box-shadow: 0 4px 16px rgba(15, 23, 42, .07);
+  animation: ec-slide .18s ease;
+}
+@keyframes ec-slide { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+
+.ec-why { list-style: none; margin-bottom: 12px !important; }
+.ec-why li {
+  position: relative;
+  padding-left: 16px;
+  margin: 4px 0;
+  color: var(--ec-fg);
+}
+.ec-why li::before {
+  content: "";
+  position: absolute;
+  left: 3px; top: 8px;
+  width: 5px; height: 5px;
+  border-radius: 50%;
+  background: var(--ec-muted);
+}
+
+.ec-cmp {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  gap: 12px;
+  align-items: center;
+  padding: 11px 13px;
+  background: var(--ec-soft);
+  border-radius: 10px;
+  margin-bottom: 11px;
+}
+.ec-cmp-k {
+  font-size: 10.5px;
+  text-transform: uppercase;
+  letter-spacing: .05em;
+  color: var(--ec-muted);
+  margin-bottom: 3px !important;
+}
+.ec-cmp-v { font-size: 13px; font-weight: 500; }
+.ec-cmp-link { color: var(--ec-accent); text-decoration: none; }
+.ec-cmp-link:hover { text-decoration: underline; }
+.ec-cmp-sub { font-size: 11.5px; color: var(--ec-muted); margin-top: 2px !important; }
+.ec-cmp-vs { color: var(--ec-muted); font-size: 15px; }
+
+.ec-meter-wrap {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 9px;
+  align-items: center;
+  margin-bottom: 12px;
+}
+.ec-meter-k { font-size: 11.5px; color: var(--ec-muted); }
+.ec-meter { height: 6px; background: var(--ec-line); border-radius: 999px; overflow: hidden; }
+.ec-meter-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--ec-fake), var(--ec-warn) 55%, var(--ec-ok));
+  transition: width .3s ease;
+}
+.ec-meter-v { font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+.ec-row-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+
+/* ---- Подсветка самой строки таблицы ---- */
+tr.ec-row-fake > td { background-color: rgba(220, 38, 38, .045) !important; }
+tr.ec-row-warn > td { background-color: rgba(217, 119, 6, .05) !important; }
+tr.ec-row > td:first-child { box-shadow: inset 3px 0 0 transparent; }
+tr.ec-row-fake > td:first-child { box-shadow: inset 3px 0 0 var(--ec-fake); }
+tr.ec-row-warn > td:first-child { box-shadow: inset 3px 0 0 var(--ec-warn); }
+tr.ec-row-ok > td:first-child { box-shadow: inset 3px 0 0 var(--ec-ok); }
+
+/* ============ Плавающие карточки ============ */
+.ec-dock {
+  position: fixed;
+  right: 18px;
+  bottom: 18px;
+  z-index: 2147483000;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+  pointer-events: none;
+}
+.ec-dock > * { pointer-events: auto; }
+
+.ec-card {
+  width: 330px;
+  background: var(--ec-bg);
+  border: 1px solid var(--ec-line);
+  border-radius: 15px;
+  box-shadow: var(--ec-shadow);
+  padding: 15px;
+  opacity: 0;
+  transform: translateY(8px) scale(.98);
+  transition: opacity .22s ease, transform .22s cubic-bezier(.2,.8,.3,1);
+}
+.ec-card.ec-in { opacity: 1; transform: none; }
+
+.ec-card-title { font-size: 14px; font-weight: 650; margin-bottom: 5px !important; }
+.ec-card-text { font-size: 12.5px; color: var(--ec-muted); margin-bottom: 12px !important; }
+.ec-card-actions { display: flex; gap: 7px; }
+.ec-card-actions .ec-b { flex: 1 1 auto; text-align: center; }
+
+/* ---- Уведомление ---- */
+.ec-toast {
+  width: auto;
+  max-width: 380px;
+  background: #0f172a;
+  color: #f1f5f9;
+  border-color: #0f172a;
+  font-size: 12.5px;
+  padding: 11px 15px;
+}
+
+/* ---- Прогресс ---- */
+.ec-bar {
+  height: 6px;
+  background: var(--ec-line);
+  border-radius: 999px;
+  overflow: hidden;
+  margin-bottom: 9px;
+}
+.ec-bar-fill {
+  height: 100%;
+  width: 30%;
+  border-radius: 999px;
+  background: var(--ec-accent);
+  transition: width .3s ease;
+}
+.ec-bar-fill.ec-bar-indet {
+  width: 35%;
+  animation: ec-indet 1.25s ease-in-out infinite;
+}
+@keyframes ec-indet {
+  0%   { transform: translateX(-100%); }
+  100% { transform: translateX(300%); }
+}
+
+/* ---- Главная панель ---- */
+.ec-panel { padding: 14px 15px 13px; }
+.ec-panel.ec-collapsed > *:not(.ec-panel-head) { display: none; }
+.ec-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+.ec-panel-title { display: flex; align-items: center; gap: 8px; font-weight: 650; font-size: 13.5px; }
+.ec-logo {
+  width: 20px; height: 20px;
+  border-radius: 6px;
+  background: var(--ec-accent);
+  color: #fff;
+  font-size: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+.ec-fold {
+  border: 0; background: none; cursor: pointer;
+  color: var(--ec-muted); font-size: 17px; line-height: 1;
+  width: 24px; height: 24px; border-radius: 6px;
+}
+.ec-fold:hover { background: var(--ec-soft); color: var(--ec-fg); }
+
+.ec-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; margin-bottom: 11px; }
+.ec-tile {
+  border-radius: 11px;
+  padding: 9px 8px;
+  text-align: center;
+  border: 1px solid var(--ec-line);
+  background: var(--ec-soft);
+}
+.ec-tile-n { font-size: 20px; font-weight: 680; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.ec-tile-t { font-size: 10.5px; color: var(--ec-muted); text-transform: uppercase; letter-spacing: .04em; }
+.ec-t-fake { background: #fef2f2; border-color: #fecaca; }
+.ec-t-fake .ec-tile-n { color: var(--ec-fake); }
+.ec-t-warn { background: #fffbeb; border-color: #fde68a; }
+.ec-t-warn .ec-tile-n { color: var(--ec-warn); }
+.ec-t-ok { background: #f0fdf4; border-color: #bbf7d0; }
+.ec-t-ok .ec-tile-n { color: var(--ec-ok); }
+
+.ec-filters { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 11px; }
+.ec-fchip {
+  border: 1px solid var(--ec-line);
+  background: var(--ec-bg);
+  border-radius: 999px;
+  padding: 4px 11px;
+  font-size: 12px;
+  cursor: pointer;
+  color: var(--ec-muted);
+  transition: all .14s;
+}
+.ec-fchip:hover { color: var(--ec-fg); border-color: #cbd5e1; }
+.ec-fchip.ec-on { background: var(--ec-fg); border-color: var(--ec-fg); color: #fff; }
+
+.ec-panel-actions { display: grid; gap: 6px; }
+.ec-panel-actions .ec-b { width: 100%; text-align: center; }
+.ec-note { margin-top: 10px !important; font-size: 11.5px; color: var(--ec-muted); }
+
+/* ============ Отладка ============ */
+.ec-debug {
+  margin: 18px;
+  padding: 14px;
+  border: 1px dashed #94a3b8;
+  border-radius: 12px;
+  background: #f8fafc;
+  max-height: 440px;
+  overflow: auto;
+}
+.ec-debug-head { font-weight: 650; margin-bottom: 8px !important; }
+.ec-debug pre { white-space: pre-wrap; word-break: break-word; font-size: 11px; font-family: ui-monospace, Menlo, Consolas, monospace; }
+
+/* ============ Тёмная тема ============ */
+@media (prefers-color-scheme: dark) {
+  .ec-dock, .ec-mark, .ec-debug {
+    --ec-bg: #161a20;
+    --ec-fg: #e8eaed;
+    --ec-muted: #94a3b8;
+    --ec-line: #2c333d;
+    --ec-soft: #1d222a;
+    --ec-accent: #818cf8;
+    --ec-fake: #f87171;
+    --ec-warn: #fbbf24;
+    --ec-ok: #34d399;
+    --ec-shadow: 0 10px 34px rgba(0, 0, 0, .5);
+  }
+  .ec-mark[data-level="fake"] .ec-chip-v { background: #2a1618; border-color: #5b2225; color: #fca5a5; }
+  .ec-mark[data-level="warn"] .ec-chip-v { background: #2a2010; border-color: #5c421a; color: #fcd34d; }
+  .ec-mark[data-level="ok"] .ec-chip-v { background: #10251d; border-color: #1f5340; color: #6ee7b7; }
+  .ec-t-fake { background: #2a1618; border-color: #5b2225; }
+  .ec-t-warn { background: #2a2010; border-color: #5c421a; }
+  .ec-t-ok { background: #10251d; border-color: #1f5340; }
+  .ec-toast { background: #e8eaed; color: #101418; border-color: #e8eaed; }
+  .ec-fchip.ec-on { background: #e8eaed; border-color: #e8eaed; color: #101418; }
+  .ec-b-ok:hover { background: #10251d; }
+  .ec-b-bad:hover { background: #2a1618; }
+  .ec-debug { background: #1d222a; }
+}

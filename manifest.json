@@ -1,0 +1,44 @@
+{
+  "manifest_version": 3,
+  "name": "Проверка цитирований РИНЦ",
+  "version": "1.0.0",
+  "description": "Находит выдуманные ссылки на ваши статьи в eLibrary: сверяет каждое цитирование с вашим реальным списком публикаций.",
+  "permissions": ["storage", "unlimitedStorage"],
+  "host_permissions": ["https://elibrary.ru/*", "https://www.elibrary.ru/*"],
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_popup": "src/popup/popup.html",
+    "default_title": "Проверка цитирований РИНЦ",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://elibrary.ru/*", "https://www.elibrary.ru/*"],
+      "js": [
+        "src/lib/text.js",
+        "src/lib/similarity.js",
+        "src/lib/bm25.js",
+        "src/lib/refparse.js",
+        "src/lib/corpus.js",
+        "src/lib/verdict.js",
+        "src/lib/table.js",
+        "src/content/ui.js",
+        "src/content/refs.js",
+        "src/content/items.js",
+        "src/content/boot.js"
+      ],
+      "css": ["src/content/common.css"],
+      "run_at": "document_idle"
+    }
+  ]
+}
