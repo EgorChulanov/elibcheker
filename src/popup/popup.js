@@ -1,15 +1,9 @@
-/* Попап: показывает состояние и одну осмысленную кнопку «что делать дальше». */
+/* Попап: состояние базы, одна осмысленная кнопка «что делать дальше» и шаблон обращения. */
 (function (EC) {
   'use strict';
 
   const $ = (id) => document.getElementById(id);
   const msg = (t) => ($('msg').textContent = t || '');
-
-  const STRICT_HINT = {
-    soft: 'Реже помечает ссылки как выдуманные. Меньше ложных тревог, но что-то может проскочить.',
-    normal: 'Разумный баланс. Рекомендуется.',
-    strict: 'Придирается к любому расхождению. Больше красного — больше ручной работы.',
-  };
 
   function activeTab() {
     return new Promise((resolve) => {
@@ -58,26 +52,42 @@
     });
   }
 
+  let handlers = { cta: null, cta2: null };
+  function setBtn(id, label, handler) {
+    const b = $(id);
+    if (!label) {
+      b.hidden = true;
+      return;
+    }
+    b.hidden = false;
+    b.textContent = label;
+    if (handlers[id]) b.removeEventListener('click', handlers[id]);
+    handlers[id] = handler;
+    b.addEventListener('click', handler);
+  }
+
   async function refresh() {
     const pubs = await EC.corpus.getAll();
     const total = pubs.length;
     const authorId = await EC.corpus.getMeta('authorId', null);
     const tab = await activeTab();
     const kind = pageKind(tab && tab.url);
+    const onElib = kind !== 'other';
 
     $('count').textContent = total;
     $('hero').classList.toggle('ready', total > 0);
 
     const years = pubs.map((p) => p.year).filter(Boolean).sort((a, b) => a - b);
-    const withAbs = pubs.filter((p) => p.abstract && p.abstract.length > 40).length;
     $('heroSub').textContent = total
-      ? `${years.length ? years[0] + '–' + years[years.length - 1] : 'годы неизвестны'} · с аннотациями: ${withAbs}`
-      : 'Пока пусто — соберём за минуту';
+      ? years.length
+        ? `публикации ${years[0]}–${years[years.length - 1]}`
+        : 'годы не определились'
+      : 'Пока пусто — соберём за несколько секунд';
 
     renderSteps([
       {
-        title: 'Собрать список ваших работ',
-        detail: total ? `Готово: ${total} работ` : 'Нужно один раз',
+        title: 'Загрузить список ваших работ',
+        detail: total ? `Готово: ${total} работ` : 'Один раз, автоматически',
         state: total ? 'done' : 'now',
       },
       {
@@ -86,76 +96,70 @@
         state: total ? (kind === 'refs' ? 'done' : 'now') : '',
       },
       {
-        title: 'Разобрать красные и скачать отчёт',
-        detail: 'Кнопки — на панели справа внизу страницы',
+        title: 'Разобрать красные, скачать отчёт',
+        detail: 'Панель — справа внизу страницы',
         state: '',
       },
     ]);
 
-    const cta = $('cta');
-    cta.hidden = false;
-
-    if (!total && kind === 'items') {
-      setCta('Собрать все мои работы', async () => {
-        msg('Листаю страницы списка… не закрывайте вкладку.');
-        const r = await send(tab.id, { type: 'ec:startCrawl' });
-        if (r.error) msg('Обновите страницу и попробуйте снова.');
-      });
-    } else if (!total && authorId) {
-      setCta('Открыть список моих работ', () => {
-        chrome.tabs.create({ url: `https://elibrary.ru/author_items.asp?authorid=${authorId}` });
-      });
-    } else if (!total) {
-      setCta('Открыть eLibrary', () => {
-        chrome.tabs.create({ url: 'https://elibrary.ru/authors.asp' });
-      });
+    /* Главная кнопка зависит от того, чего не хватает прямо сейчас. */
+    if (!onElib) {
+      setBtn('cta', 'Открыть eLibrary', () => chrome.tabs.create({ url: 'https://elibrary.ru/' }));
+      setBtn('cta2', null);
       msg('Войдите в свой профиль автора — расширение подхватит его само.');
-    } else if (kind === 'refs') {
-      setCta('Пересчитать на странице', async () => {
+      return;
+    }
+
+    if (!total) {
+      setBtn('cta', 'Загрузить все мои работы', async () => {
+        const r = await send(tab.id, { type: 'ec:collectAll' });
+        msg(r.error ? 'Обновите страницу и попробуйте снова.' : 'Загружаю… прогресс на странице.');
+        setTimeout(refresh, 4000);
+      });
+      setBtn('cta2', kind === 'refs' || !authorId ? null : 'Перейти к ссылкам на мои работы', () =>
+        chrome.tabs.create({ url: `https://elibrary.ru/author_refs.asp?authorid=${authorId}` })
+      );
+      return;
+    }
+
+    if (kind === 'refs') {
+      setBtn('cta', 'Пересчитать на странице', async () => {
         const r = await send(tab.id, { type: 'ec:rerun' });
         msg(r.error ? 'Обновите страницу.' : 'Готово.');
       });
     } else if (authorId) {
-      setCta('Перейти к ссылкам на мои работы', () => {
-        chrome.tabs.create({ url: `https://elibrary.ru/author_refs.asp?authorid=${authorId}` });
-      });
+      setBtn('cta', 'Перейти к ссылкам на мои работы', () =>
+        chrome.tabs.create({ url: `https://elibrary.ru/author_refs.asp?authorid=${authorId}` })
+      );
     } else {
-      setCta('Открыть eLibrary', () => chrome.tabs.create({ url: 'https://elibrary.ru/' }));
+      setBtn('cta', 'Открыть eLibrary', () => chrome.tabs.create({ url: 'https://elibrary.ru/' }));
     }
-
-    if (total && kind === 'items') {
-      msg('Можно дособрать список: нажмите «Собрать все мои работы» на панели внизу страницы.');
-    }
-  }
-
-  let ctaHandler = null;
-  function setCta(label, handler) {
-    const cta = $('cta');
-    cta.textContent = label;
-    if (ctaHandler) cta.removeEventListener('click', ctaHandler);
-    ctaHandler = handler;
-    cta.addEventListener('click', handler);
+    setBtn('cta2', 'Обновить список моих работ', async () => {
+      const r = await send(tab.id, { type: 'ec:collectAll' });
+      msg(r.error ? 'Обновите страницу и попробуйте снова.' : 'Обновляю… прогресс на странице.');
+      setTimeout(refresh, 4000);
+    });
   }
 
   async function initSettings() {
     const s = await EC.corpus.getSettings();
 
-    const seg = $('seg');
-    function paint(v) {
-      seg.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.v === v));
-      $('segHint').textContent = STRICT_HINT[v];
-    }
-    paint(s.strictness);
-    seg.querySelectorAll('button').forEach((b) => {
-      b.addEventListener('click', async () => {
-        await EC.corpus.setSettings({ strictness: b.dataset.v });
-        paint(b.dataset.v);
-        const tab = await activeTab();
-        if (tab && pageKind(tab.url) === 'refs') send(tab.id, { type: 'ec:rerun' });
-      });
+    $('authorName').value = s.authorName || '';
+    $('authorName').addEventListener('input', () =>
+      EC.corpus.setSettings({ authorName: $('authorName').value })
+    );
+
+    $('template').value = s.template || EC.corpus.DEFAULT_TEMPLATE;
+    $('template').addEventListener('input', () =>
+      EC.corpus.setSettings({ template: $('template').value })
+    );
+    $('tplReset').addEventListener('click', async () => {
+      $('template').value = EC.corpus.DEFAULT_TEMPLATE;
+      await EC.corpus.setSettings({ template: EC.corpus.DEFAULT_TEMPLATE });
+      msg('Шаблон возвращён к стандартному.');
     });
 
-    for (const k of ['checkContext', 'autoTick', 'debug']) {
+    for (const k of ['autoTick', 'debug']) {
       $(k).checked = Boolean(s[k]);
       $(k).addEventListener('change', () => EC.corpus.setSettings({ [k]: $(k).checked }));
     }
@@ -188,7 +192,7 @@
   });
 
   $('clear').addEventListener('click', async () => {
-    if (!confirm('Удалить собранный список ваших работ? Проверка перестанет работать, пока не соберёте заново.')) return;
+    if (!confirm('Удалить загруженный список ваших работ? Проверка перестанет работать, пока не загрузите заново.')) return;
     await EC.corpus.clear();
     msg('Очищено.');
     refresh();

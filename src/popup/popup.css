@@ -74,7 +74,55 @@ body {
 .cta:active { transform: translateY(1px); }
 @media (prefers-color-scheme: dark) { .cta:hover { background: #6d78e8; } }
 
+.cta-2 {
+  background: var(--bg);
+  color: var(--fg);
+  border: 1px solid var(--line);
+  margin-top: 6px;
+  font-weight: 500;
+}
+.cta-2:hover { background: var(--soft); border-color: var(--accent); color: var(--accent); }
+
 .msg { font-size: 11.5px; color: var(--muted); margin-top: 8px; min-height: 1em; }
+
+.hint { font-size: 11.5px; color: var(--muted); margin-bottom: 10px; }
+.hint code {
+  background: var(--soft);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  padding: 1px 4px;
+  font-family: ui-monospace, Menlo, monospace;
+  font-size: 10.5px;
+  white-space: nowrap;
+}
+
+.fld { display: block; margin-bottom: 10px; }
+.fld > span {
+  display: block;
+  font-size: 10.5px;
+  text-transform: uppercase;
+  letter-spacing: .05em;
+  color: var(--muted);
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+.fld input, .fld textarea {
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 8px 10px;
+  font: inherit;
+  font-size: 12.5px;
+  line-height: 1.5;
+  background: var(--bg);
+  color: var(--fg);
+  resize: vertical;
+}
+.fld input:focus, .fld textarea:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+  border-color: transparent;
+}
 
 /* --- Шаги --- */
 .steps { margin: 14px 0; display: grid; gap: 9px; }

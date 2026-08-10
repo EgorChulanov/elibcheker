@@ -7,22 +7,93 @@
   const isItemsPage = /author_items\.asp|authoritems\.asp/.test(path);
   const isItemPage = /item\.asp/.test(path);
 
-  /** Запоминаем id автора: попап по нему строит прямые ссылки на нужные страницы. */
+  /** Запоминаем id автора: по нему собирается вся база и строятся ссылки. */
   function rememberAuthorId() {
     const m = /[?&]authorid=(\d+)/i.exec(location.search);
     if (m) EC.corpus.setMeta('authorId', m[1]);
     return m ? m[1] : null;
   }
 
-  /** Ссылка на список публикаций автора — чтобы вести пользователя за руку. */
-  function itemsPageUrl() {
-    const id = rememberAuthorId();
-    return id ? `https://elibrary.ru/author_items.asp?authorid=${id}` : null;
+  async function authorId() {
+    return rememberAuthorId() || (await EC.corpus.getMeta('authorId', null));
+  }
+
+  /**
+   * Полный сбор списка работ автора без листания страниц.
+   * Если пагинация не управляется адресом, честно уходим в резервный обход.
+   */
+  async function collectEverything(onDone) {
+    const id = await authorId();
+    let stopped = false;
+    const p = EC.ui.progress({
+      title: 'Собираю все ваши работы',
+      onStop: () => {
+        stopped = true;
+        p.done('Остановлено. Собранное сохранено.');
+      },
+    });
+    p.update('Открываю список публикаций…', null);
+
+    if (!id) {
+      p.done('Не удалось определить id автора. Откройте свой профиль на eLibrary и повторите.');
+      return;
+    }
+
+    let res;
+    try {
+      res = await EC.items.fetchAll(id, (info) => {
+        if (stopped) return;
+        const ratio = info.pages ? info.page / info.pages : null;
+        p.update(
+          `Страница ${info.page}${info.pages ? ' из ' + info.pages : ''} · работ: ${info.collected}`,
+          ratio
+        );
+      });
+    } catch (e) {
+      p.done('Ошибка при загрузке: ' + e.message);
+      return;
+    }
+    if (stopped) return;
+
+    if (res.ok) {
+      p.done(`Готово. Ваших работ в базе: ${res.total}.`);
+      if (onDone) onDone(res);
+      return;
+    }
+
+    // Резервный путь: пагинация только на javascript — идём по вкладке.
+    if (/пагинация/.test(res.reason || '') && isItemsPage) {
+      p.update('Адресная пагинация не работает, листаю страницы обычным способом…', null);
+      await EC.items.startCrawl();
+      return;
+    }
+    p.done(
+      `Собрано работ: ${res.total}. Сбор прерван: ${res.reason || 'неизвестная причина'}.` +
+        (isItemsPage ? '' : ' Попробуйте со страницы списка публикаций.')
+    );
+    if (onDone) onDone(res);
+  }
+
+  function offerCollect(title, text) {
+    EC.ui.cta({
+      id: 'collect-offer',
+      title,
+      text,
+      action: 'Собрать мои работы',
+      secondary: 'Позже',
+      onAction: (card) => {
+        card.remove();
+        collectEverything(() => {
+          if (isRefsPage) EC.refs.run(true);
+        });
+      },
+    });
   }
 
   async function onItemsPage() {
     const crawl = await EC.corpus.getCrawl();
 
+    // Резервный обход продолжается после перезагрузки страницы.
     if (crawl && crawl.active) {
       const p = EC.ui.progress({
         title: 'Собираю список ваших работ',
@@ -32,64 +103,29 @@
         },
       });
       p.update('Страница ' + (crawl.page || 1) + '…', null);
-
       const r = await EC.items.continueCrawl();
-      if (r.active) {
-        p.update(`Страница ${r.page - 1} готова. Всего работ: ${r.total}. Перехожу дальше…`, null);
-      } else {
-        const total = await EC.corpus.count();
-        p.done(
-          `Готово. Собрано работ: ${total}. ` +
-            (r.reason ? `Причина остановки: ${r.reason}.` : '') +
-            ' Теперь откройте страницу ссылок на публикации.'
-        );
-      }
+      if (r.active) p.update(`Страница ${r.page - 1} готова. Работ: ${r.total}. Иду дальше…`, null);
+      else p.done(`Готово. Ваших работ в базе: ${await EC.corpus.count()}.`);
       return;
     }
 
-    // Обычный заход: тихо собираем текущую страницу и предлагаем собрать всё.
-    const r = await EC.items.harvestList();
+    // Тихо забираем открытую страницу и предлагаем собрать всё сразу.
+    await EC.items.harvestList();
     const total = await EC.corpus.count();
-    EC.ui.cta({
-      id: 'harvest-offer',
-      title: 'Проверка цитирований',
-      text: r.seen
-        ? `На этой странице ${r.seen} работ, всего собрано ${total}. Могу пролистать весь список сам — это нужно один раз.`
-        : 'Не удалось распознать работы на этой странице. Откройте список публикаций автора.',
-      action: 'Собрать все мои работы',
-      secondary: 'Позже',
-      onAction: async (card) => {
-        card.remove();
-        const p = EC.ui.progress({
-          title: 'Собираю список ваших работ',
-          onStop: async () => {
-            await EC.items.stopCrawl('остановлено вручную');
-            p.done('Сбор остановлен. Собранное сохранено.');
-          },
-        });
-        p.update('Начинаю…', null);
-        const res = await EC.items.startCrawl();
-        if (!res.active) {
-          const t = await EC.corpus.count();
-          p.done(`Готово. Собрано работ: ${t}.`);
-        }
-      },
-    });
+    offerCollect(
+      'Проверка цитирований',
+      `В базе ${total} ваших работ. Могу загрузить весь список целиком — сам, без листания страниц.`
+    );
   }
 
   async function onRefsPage() {
     const total = await EC.corpus.count();
     if (!total) {
-      const url = itemsPageUrl();
-      EC.ui.cta({
-        id: 'need-corpus',
-        title: 'Сначала нужен список ваших работ',
-        text: 'Чтобы отличить настоящую ссылку от выдуманной, расширению нужно знать, что вы написали на самом деле. Это делается один раз.',
-        action: url ? 'Открыть список моих работ' : 'Понятно',
-        onAction: () => {
-          if (url) location.href = url;
-        },
-      });
+      offerCollect(
+        'Сначала нужен список ваших работ',
+        'Чтобы отличить настоящую ссылку от выдуманной, нужно знать, что вы написали. ' +
+          'Займёт несколько секунд, делается один раз.'
+      );
     }
     await EC.refs.run(false);
   }
@@ -110,20 +146,17 @@
       main().then(() => sendResponse({ ok: true }));
       return true;
     }
-    if (msg.type === 'ec:startCrawl') {
-      if (!isItemsPage) {
-        sendResponse({ error: 'not-items-page' });
-        return false;
-      }
-      EC.items.startCrawl().then((r) => sendResponse(r));
-      return true;
-    }
-    if (msg.type === 'ec:stopCrawl') {
-      EC.items.stopCrawl('остановлено из попапа').then((r) => sendResponse(r));
-      return true;
+    if (msg.type === 'ec:collectAll') {
+      collectEverything(() => {
+        if (isRefsPage) EC.refs.run(true);
+      });
+      sendResponse({ started: true });
+      return false;
     }
     if (msg.type === 'ec:page') {
-      sendResponse({ page: isRefsPage ? 'refs' : isItemsPage ? 'items' : isItemPage ? 'item' : 'other' });
+      sendResponse({
+        page: isRefsPage ? 'refs' : isItemsPage ? 'items' : isItemPage ? 'item' : 'other',
+      });
       return false;
     }
     return false;

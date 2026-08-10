@@ -108,5 +108,68 @@ window.EC = window.EC || {};
     };
   }
 
-  EC.ui = { el, dock, toast, cta, progress };
+  /**
+   * Диалог с готовым текстом обращения. Текст редактируемый — отправляет его
+   * человек сам, расширение только готовит.
+   * @param {{title:string, hint:string, text:string, links?:{label:string,href:string}[]}} o
+   */
+  function modal(o) {
+    const back = el('div', 'ec-modal-back');
+    const win = el('div', 'ec-modal');
+
+    const head = el('div', 'ec-modal-head');
+    head.appendChild(el('div', 'ec-modal-title', o.title));
+    const x = el('button', 'ec-fold', '✕');
+    x.addEventListener('click', close);
+    head.appendChild(x);
+
+    const hint = el('div', 'ec-modal-hint', o.hint);
+    const area = el('textarea', 'ec-area');
+    area.value = o.text;
+    area.spellcheck = false;
+
+    const actions = el('div', 'ec-modal-actions');
+    const copy = el('button', 'ec-b ec-b-primary', 'Скопировать текст');
+    copy.addEventListener('click', async () => {
+      area.select();
+      try {
+        await navigator.clipboard.writeText(area.value);
+      } catch (e) {
+        document.execCommand('copy');
+      }
+      copy.textContent = 'Скопировано ✓';
+      setTimeout(() => (copy.textContent = 'Скопировать текст'), 1800);
+    });
+    actions.appendChild(copy);
+
+    (o.links || []).forEach((l) => {
+      const a = el('a', 'ec-b', l.label);
+      a.href = l.href;
+      a.target = '_blank';
+      a.rel = 'noopener';
+      actions.appendChild(a);
+    });
+
+    win.append(head, hint, area, actions);
+    back.appendChild(win);
+    document.body.appendChild(back);
+    requestAnimationFrame(() => back.classList.add('ec-in'));
+
+    back.addEventListener('click', (e) => {
+      if (e.target === back) close();
+    });
+    document.addEventListener('keydown', onKey);
+
+    function onKey(e) {
+      if (e.key === 'Escape') close();
+    }
+    function close() {
+      document.removeEventListener('keydown', onKey);
+      back.classList.remove('ec-in');
+      setTimeout(() => back.remove(), 200);
+    }
+    return { close };
+  }
+
+  EC.ui = { el, dock, toast, cta, progress, modal };
 })(window.EC);

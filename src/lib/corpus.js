@@ -101,46 +101,36 @@ window.EC = window.EC || {};
 
   /* --- Настройки --- */
 
-  /** Пресеты строгости. Пользователь видит только три слова, не проценты. */
-  const STRICTNESS = {
-    soft: { okTitle: 0.7, fakeTitle: 0.38, yearTolerance: 2 },
-    normal: { okTitle: 0.8, fakeTitle: 0.5, yearTolerance: 1 },
-    strict: { okTitle: 0.88, fakeTitle: 0.62, yearTolerance: 0 },
-  };
+  /** Шаблон обращения в РИНЦ по выдуманной ссылке. Редактируется в настройках. */
+  const DEFAULT_TEMPLATE =
+    'В работе «{citing_title}» ({citing_authors}) в списке литературы указана ссылка ' +
+    'на мою публикацию:\n\n{fake_ref}\n\n' +
+    'Публикации с таким названием у меня нет. Прошу проверить корректность ' +
+    'списка литературы данной работы.\n\n{author_name}';
 
   const DEFAULT_SETTINGS = {
-    /** 'soft' | 'normal' | 'strict' */
-    strictness: 'normal',
     /** Проверять тематическое соответствие контекста цитирования. */
     checkContext: true,
-    /** Автоматически ставить галочки на строках с вердиктом «нет такой работы». */
+    /** Автоматически ставить галочки на выдуманных ссылках. */
     autoTick: false,
     /** Показывать панель отладки разбора страницы. */
     debug: false,
+    /** Подпись, подставляемая в шаблон обращения. */
+    authorName: '',
+    /** Шаблон обращения. */
+    template: DEFAULT_TEMPLATE,
   };
-
-  /**
-   * Дополняет настройки порогами, выведенными из строгости.
-   * Единственное место, где живёт это соответствие — вызывать перед любым сравнением.
-   * @param {object} [partial]
-   */
-  function resolveSettings(partial) {
-    const s = Object.assign({}, DEFAULT_SETTINGS, partial || {});
-    return Object.assign(s, STRICTNESS[s.strictness] || STRICTNESS.normal);
-  }
 
   async function getSettings() {
     const r = await get({ [KEY_SETTINGS]: {} });
-    return resolveSettings(r[KEY_SETTINGS]);
+    return Object.assign({}, DEFAULT_SETTINGS, r[KEY_SETTINGS] || {});
   }
 
   async function setSettings(patch) {
-    const r = await get({ [KEY_SETTINGS]: {} });
-    const next = Object.assign({}, DEFAULT_SETTINGS, r[KEY_SETTINGS] || {}, patch);
-    // Производные пороги в хранилище не пишем — их источник истины STRICTNESS.
-    for (const k of ['okTitle', 'fakeTitle', 'yearTolerance']) delete next[k];
+    const cur = await getSettings();
+    const next = Object.assign(cur, patch);
     await set({ [KEY_SETTINGS]: next });
-    return getSettings();
+    return next;
   }
 
   /* --- Состояние автосбора списка работ --- */
@@ -163,11 +153,10 @@ window.EC = window.EC || {};
     makeKey,
     getSettings,
     setSettings,
-    resolveSettings,
     getCrawl,
     setCrawl,
     DEFAULT_SETTINGS,
-    STRICTNESS,
+    DEFAULT_TEMPLATE,
     KEY_PUBS,
   };
 })(window.EC);

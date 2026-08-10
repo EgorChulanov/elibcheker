@@ -7,15 +7,13 @@ window.EC = window.EC || {};
 
   /** Формулировки для человека, а не для алгоритма. */
   const LABEL = {
-    ok: 'Ссылка настоящая',
-    warn: 'Надо проверить',
+    ok: 'Работа настоящая',
     fake: 'Такой работы у вас нет',
-    unknown: 'Не удалось проверить',
+    unknown: 'Не удалось прочитать',
   };
   const FILTERS = [
     { f: 'all', t: 'Все' },
     { f: 'fake', t: 'Выдуманные' },
-    { f: 'warn', t: 'Спорные' },
     { f: 'ok', t: 'Настоящие' },
   ];
 
@@ -96,8 +94,90 @@ window.EC = window.EC || {};
         break;
       }
     }
-    target.appendChild(host);
+    // Внутри ячейки записи лежит вложенная таблица с «Источник:» и «Контекст:».
+    // Ставим метку перед ней — сразу под самим описанием ссылки, а не в конце.
+    const nested = target.querySelector('table');
+    if (nested) target.insertBefore(host, nested);
+    else target.appendChild(host);
     return host;
+  }
+
+  /* --- Текст обращения в РИНЦ --- */
+
+  /**
+   * Подставляет данные записи в шаблон. Ничего не отправляет: текст открывается
+   * в окне, человек его читает, правит и отсылает сам.
+   * @param {object} rec
+   */
+  /**
+   * Вытаскивает из блока «Источник:» название цитирующей работы и её авторов.
+   * eLibrary печатает название ЗАГЛАВНЫМИ, а сразу за ним идут авторы обычным
+   * регистром — поэтому заголовок это ведущий отрезок без строчных букв.
+   */
+  function citingInfo(rec) {
+    const src = rec.source || '';
+    const capM = src.match(/^[^а-яёa-z]{10,400}/);
+    const title = (capM ? capM[0] : src.slice(0, 160)).trim().replace(/[,\s]+$/, '') || '—';
+    const authorsM = src
+      .slice(capM ? capM[0].length : 0)
+      .match(/([А-ЯЁ][а-яё-]+\s+[А-ЯЁ]\.\s?[А-ЯЁ]?\.[,\s]*)+/);
+    const authors = authorsM ? authorsM[0].trim().replace(/[,\s]+$/, '') : '—';
+    return { title, authors, raw: src };
+  }
+
+  function fillTemplate(rec) {
+    const s = state.settings || {};
+    const src = rec.source || '';
+    const { title: citingTitle, authors: citingAuthors } = citingInfo(rec);
+
+    return String(s.template || EC.corpus.DEFAULT_TEMPLATE)
+      .replace(/\{citing_title\}/g, citingTitle)
+      .replace(/\{citing_authors\}/g, citingAuthors)
+      .replace(/\{citing_venue\}/g, src.slice(0, 300))
+      .replace(/\{fake_ref\}/g, rec.reference)
+      .replace(/\{author_name\}/g, s.authorName || '')
+      .replace(/\{date\}/g, new Date().toLocaleDateString('ru-RU'))
+      .trim();
+  }
+
+  const MODAL_HINT =
+    'Расширение только готовит текст. Прочитайте, поправьте, скопируйте — ' +
+    'и отправьте сами через форму на eLibrary. Ничего не уходит автоматически.';
+
+  function composeOne(rec) {
+    const links = [];
+    const link = rec.links.find((l) => l.itemId);
+    if (link) links.push({ label: 'Открыть цитирующую работу', href: link.href });
+    EC.ui.modal({
+      title: 'Обращение по одной ссылке',
+      hint: MODAL_HINT,
+      text: fillTemplate(rec),
+      links,
+    });
+  }
+
+  function composeAll() {
+    const fakes = state.results.filter(({ rec, res }) => effectiveLevel(rec, res) === L.FAKE);
+    if (!fakes.length) {
+      note('Выдуманных ссылок на странице нет — обращение не нужно.');
+      return;
+    }
+    const s = state.settings || {};
+    const blocks = fakes.map(({ rec }, i) => {
+      const c = citingInfo(rec);
+      return `${i + 1}) ${rec.reference}\n   Указана в работе: «${c.title}» (${c.authors})`;
+    });
+    const text =
+      'В списках литературы перечисленных ниже работ указаны ссылки на мои публикации, ' +
+      'которых не существует:\n\n' +
+      blocks.join('\n\n') +
+      '\n\nПрошу проверить корректность списков литературы этих работ.\n\n' +
+      (s.authorName || '');
+    EC.ui.modal({
+      title: `Обращение по всем выдуманным ссылкам (${fakes.length})`,
+      hint: MODAL_HINT,
+      text: text.trim(),
+    });
   }
 
   function buildDetails(rec, res, key) {
@@ -142,11 +222,13 @@ window.EC = window.EC || {};
     const actions = E('div', 'ec-row-actions');
     const bOk = E('button', 'ec-b ec-b-ok', 'Это моя работа');
     const bBad = E('button', 'ec-b ec-b-bad', 'Такой работы нет');
+    const bMsg = E('button', 'ec-b', 'Текст обращения');
     const bReset = E('button', 'ec-b ec-b-ghost', 'Сбросить');
     bOk.addEventListener('click', () => decide(rec, res, key, L.OK));
     bBad.addEventListener('click', () => decide(rec, res, key, L.FAKE));
+    bMsg.addEventListener('click', () => composeOne(rec));
     bReset.addEventListener('click', () => decide(rec, res, key, null));
-    actions.append(bOk, bBad, bReset);
+    actions.append(bOk, bBad, bMsg, bReset);
     box.appendChild(actions);
 
     return box;
@@ -210,7 +292,9 @@ window.EC = window.EC || {};
     bCsv.addEventListener('click', exportCsv);
     const bTick = E('button', 'ec-b', 'Отметить выдуманные галочками');
     bTick.addEventListener('click', tickIncorrect);
-    actions.append(bCsv, bTick);
+    const bMsg = E('button', 'ec-b', 'Текст обращения в РИНЦ');
+    bMsg.addEventListener('click', composeAll);
+    actions.append(bCsv, bMsg, bTick);
 
     const note = E('div', 'ec-note');
     panelParts.note = note;
@@ -222,14 +306,13 @@ window.EC = window.EC || {};
 
   function updatePanel() {
     if (!panel) return;
-    const counts = { ok: 0, warn: 0, fake: 0, unknown: 0 };
+    const counts = { ok: 0, fake: 0, unknown: 0 };
     state.results.forEach(({ rec, res }) => counts[effectiveLevel(rec, res)]++);
 
     const tiles = panelParts.tiles;
     tiles.innerHTML = '';
     [
       { k: 'fake', n: counts.fake, t: 'выдуманных' },
-      { k: 'warn', n: counts.warn, t: 'спорных' },
       { k: 'ok', n: counts.ok, t: 'настоящих' },
     ].forEach(({ k, n, t }) => {
       const tile = E('div', 'ec-tile ec-t-' + k);
@@ -238,7 +321,7 @@ window.EC = window.EC || {};
       tiles.appendChild(tile);
     });
     const total = state.results.length;
-    const unknown = counts.unknown ? `, ${counts.unknown} без вердикта` : '';
+    const unknown = counts.unknown ? `, ${counts.unknown} не удалось прочитать` : '';
     note(`Ссылок на странице: ${total}${unknown}.`);
   }
 
@@ -335,7 +418,7 @@ window.EC = window.EC || {};
 
     state.results = records.map((rec) => ({
       rec,
-      res: EC.verdict.evaluate(rec, state.index, state.settings),
+      res: EC.verdict.evaluate(rec, state.index),
     }));
     state.results.forEach(({ rec, res }) => renderRow(rec, res));
     updatePanel();

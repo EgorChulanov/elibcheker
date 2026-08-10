@@ -6,17 +6,37 @@ window.EC = window.EC || {};
   'use strict';
 
   const RE_YEAR = /\b(1[89]\d{2}|20[0-4]\d)\b/;
-  const RE_BIB_SIGNAL = /(\/\/|\bС\.\s?\d|\b\d{1,4}\s?с\.|:\s*[А-ЯЁ][а-яё]+,\s*(?:1[89]\d{2}|20[0-4]\d))/;
+  const RE_BIB_SIGNAL = /(\/\/|(?:^|[\s.,;(])С\.\s?\d|\b\d{1,4}\s?с\.|:\s*[А-ЯЁ][а-яё]+,\s*(?:1[89]\d{2}|20[0-4]\d))/;
   const RE_AUTHOR = /[А-ЯЁ][а-яё-]{1,30}\s+[А-ЯЁ]\.\s?[А-ЯЁ]?\./;
 
+  /* Подписи блоков внутри записи.
+     Без требования пробела перед словом: у страниц, загруженных через fetch,
+     нет innerText, а textContent склеивает блоки без разделителей
+     («...С. 45-52.Источник:АДАПТАЦИЯ...»). */
   const LABELS = {
-    source: /(?:^|\s)(?:источник|опубликовано\s+в|издание)\s*:/i,
-    context: /(?:^|\s)(?:контекст(?:\s+цитирования)?|фрагмент)\s*:/i,
-    reference: /(?:^|\s)(?:ссылка|библиографическая\s+ссылка|описание)\s*:/i,
+    source: /(?:источник|опубликовано\s+в|издание)\s*:/i,
+    context: /(?:контекст(?:\s+цитирования)?|фрагмент)\s*:/i,
+    reference: /(?:библиографическая\s+ссылка|описание)\s*:/i,
   };
 
+  /** Элементы, которые вставляет само расширение: в разбор попадать не должны. */
+  const OWN_UI = '.ec-mark, .ec-details, .ec-dock, .ec-modal-back, .ec-debug';
+
+  /**
+   * Текст элемента без вставок самого расширения.
+   * Без этой очистки повторная проверка читала бы собственную метку
+   * ("...198 с. Такой работы у вас нет") как часть библиографического описания.
+   */
   function txt(el) {
-    return (el.innerText || el.textContent || '').replace(/ /g, ' ').replace(/\s+/g, ' ').trim();
+    let node = el;
+    if (el.querySelector && el.querySelector(OWN_UI)) {
+      node = el.cloneNode(true);
+      node.querySelectorAll(OWN_UI).forEach((n) => n.remove());
+    }
+    return (node.innerText || node.textContent || '')
+      .replace(/\u00a0/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
   }
 
   function looksLikeRecord(t) {
@@ -30,8 +50,9 @@ window.EC = window.EC || {};
    * @param {string} selector
    * @returns {HTMLElement[]}
    */
-  function findGroup(selector) {
-    const qualifying = Array.from(document.querySelectorAll(selector)).filter((n) =>
+  function findGroup(selector, root) {
+    const scope = root || document;
+    const qualifying = Array.from(scope.querySelectorAll(selector)).filter((n) =>
       looksLikeRecord(txt(n))
     );
     if (!qualifying.length) return [];
@@ -42,7 +63,7 @@ window.EC = window.EC || {};
     // Группируем по общему контейнеру и берём самую многочисленную группу.
     const byParent = new Map();
     for (const n of leaves) {
-      const k = n.closest('table') || n.parentElement || document.body;
+      const k = n.closest('table') || n.parentElement || scope;
       if (!byParent.has(k)) byParent.set(k, []);
       byParent.get(k).push(n);
     }
@@ -54,14 +75,50 @@ window.EC = window.EC || {};
   }
 
   /**
-   * Записи списка. Сначала пробуем таблицу (обычная вёрстка eLibrary),
-   * затем — блочную разметку, если сайт её поменяет.
+   * Основной способ: записи eLibrary пронумерованы («1.», «2.»…), номер лежит
+   * в отдельной ячейке. Берём строку, которая непосредственно содержит номер, —
+   * это внешняя строка записи, вместе с вложенными «Источник:» и «Контекст:».
+   *
+   * Так надёжнее эвристики по вложенности: у каждой записи своя внутренняя
+   * таблица, и поиск «листовых» строк находил именно её, теряя большинство записей.
    * @returns {HTMLElement[]}
    */
-  function findRecordRows() {
-    const rows = findGroup('tr');
+  function findNumberedRows(root) {
+    const cells = Array.from((root || document).querySelectorAll('td, th'));
+    const found = [];
+    const seen = new Set();
+
+    for (const cell of cells) {
+      const t = txt(cell);
+      const m = /^(\d{1,4})\s*\.$/.exec(t);
+      if (!m) continue;
+      const row = cell.closest('tr');
+      if (!row || seen.has(row)) continue;
+      // У записи должен быть осмысленный объём текста, иначе это разметка.
+      if (txt(row).length < 60) continue;
+      seen.add(row);
+      found.push({ n: Number(m[1]), row });
+    }
+    if (found.length < 2) return [];
+
+    // Номера должны возрастать — иначе мы поймали что-то другое.
+    found.sort((a, b) => a.n - b.n);
+    const rows = found.map((f) => f.row);
+    // Отбрасываем вложенные друг в друга строки, оставляя внешние.
+    return rows.filter((r) => !rows.some((o) => o !== r && o.contains(r)));
+  }
+
+  /**
+   * Записи списка. Порядок попыток: нумерация -> эвристика по таблицам ->
+   * блочная разметка (если eLibrary когда-нибудь переверстают).
+   * @returns {HTMLElement[]}
+   */
+  function findRecordRows(root) {
+    const numbered = findNumberedRows(root);
+    if (numbered.length >= 2) return numbered;
+    const rows = findGroup('tr', root);
     if (rows.length >= 2) return rows;
-    const blocks = findGroup('li, div');
+    const blocks = findGroup('li, div', root);
     return blocks.length >= 2 ? blocks : rows.concat(blocks);
   }
 
@@ -114,9 +171,17 @@ window.EC = window.EC || {};
     };
 
     Array.from(tr.querySelectorAll('a[href]')).forEach((a) => {
-      const href = a.getAttribute('href') || '';
-      const idm = /item\.asp\?id=(\d+)/i.exec(href);
-      rec.links.push({ href: a.href, text: txt(a), itemId: idm ? idm[1] : null });
+      const raw = a.getAttribute('href') || '';
+      const idm = /item\.asp\?id=(\d+)/i.exec(raw);
+      // href держим и в исходном виде: в документах из fetch базовый URL чужой,
+      // и a.href резолвится не от elibrary.ru.
+      let abs = raw;
+      try {
+        abs = new URL(raw, 'https://elibrary.ru/').href;
+      } catch (e) {
+        /* оставляем как есть */
+      }
+      rec.links.push({ href: abs, hrefRaw: raw, text: txt(a), itemId: idm ? idm[1] : null });
       if (idm && !rec.elibId) rec.elibId = idm[1];
     });
 
@@ -163,10 +228,23 @@ window.EC = window.EC || {};
     return rec;
   }
 
-  /** @returns {ReturnType<parseRow>[]} */
-  function extractRecords() {
-    return findRecordRows().map(parseRow);
+  /**
+   * @param {Document|Element} [root] откуда читать; по умолчанию — текущая страница.
+   *   Нужен для разбора страниц, загруженных через fetch, а не открытых в браузере.
+   * @returns {ReturnType<parseRow>[]}
+   */
+  function extractRecords(root) {
+    return findRecordRows(root).map(parseRow);
   }
 
-  EC.table = { extractRecords, findRecordRows, parseRow, splitByLabels, txt, looksLikeRecord };
+  EC.table = {
+    extractRecords,
+    findRecordRows,
+    findNumberedRows,
+    findGroup,
+    parseRow,
+    splitByLabels,
+    txt,
+    looksLikeRecord,
+  };
 })(window.EC);

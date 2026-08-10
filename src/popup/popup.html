@@ -21,24 +21,39 @@
     </section>
 
     <button class="cta" id="cta" hidden></button>
+    <button class="cta cta-2" id="cta2" hidden></button>
     <p class="msg" id="msg"></p>
 
     <section class="steps" id="steps"></section>
 
-    <section class="block">
-      <div class="block-t">Строгость проверки</div>
-      <div class="seg" id="seg">
-        <button data-v="soft">Мягкая</button>
-        <button data-v="normal">Обычная</button>
-        <button data-v="strict">Строгая</button>
+    <details class="more">
+      <summary>Обращение в РИНЦ</summary>
+      <div class="more-in">
+        <p class="hint">
+          Шаблон письма по выдуманной ссылке. Кнопка «Текст обращения» на странице подставит
+          в него данные. Отправляете вы сами — расширение ничего не отсылает.
+        </p>
+        <label class="fld">
+          <span>Подпись</span>
+          <input type="text" id="authorName" placeholder="Иванова И.И., д-р экон. наук" />
+        </label>
+        <label class="fld">
+          <span>Шаблон</span>
+          <textarea id="template" rows="9"></textarea>
+        </label>
+        <div class="hint">
+          Подстановки: <code>{fake_ref}</code> <code>{citing_title}</code>
+          <code>{citing_authors}</code> <code>{author_name}</code> <code>{date}</code>
+        </div>
+        <div class="btns">
+          <button id="tplReset">Вернуть стандартный текст</button>
+        </div>
       </div>
-      <div class="seg-h" id="segHint"></div>
-    </section>
+    </details>
 
     <details class="more">
       <summary>Дополнительно</summary>
       <div class="more-in">
-        <label class="chk"><input type="checkbox" id="checkContext" /><span>Сверять контекст цитирования с темами ваших работ</span></label>
         <label class="chk"><input type="checkbox" id="autoTick" /><span>Сразу ставить галочки на выдуманных ссылках</span></label>
         <label class="chk"><input type="checkbox" id="debug" /><span>Показывать отладку разбора страницы</span></label>
 

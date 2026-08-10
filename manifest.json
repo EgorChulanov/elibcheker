@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Проверка цитирований РИНЦ",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Находит выдуманные ссылки на ваши статьи в eLibrary: сверяет каждое цитирование с вашим реальным списком публикаций.",
   "permissions": ["storage", "unlimitedStorage"],
   "host_permissions": ["https://elibrary.ru/*", "https://www.elibrary.ru/*"],
